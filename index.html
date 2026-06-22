@@ -1,0 +1,995 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>每月 Statement 付款计算器</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1f2933;
+      --muted: #687385;
+      --line: #d9e0ea;
+      --panel: #ffffff;
+      --paper: #f6f8fb;
+      --blue: #2454d6;
+      --blue-soft: #edf3ff;
+      --green: #087f5b;
+      --green-soft: #e9f7f1;
+      --red: #b54708;
+      --red-soft: #fff3ea;
+      --gold: #9a6700;
+      --gold-soft: #fff8df;
+      --shadow: 0 10px 24px rgba(31, 41, 51, 0.06);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background: var(--paper);
+    }
+
+    button,
+    input,
+    textarea {
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      cursor: pointer;
+    }
+
+    .app {
+      width: min(1120px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 22px 0 40px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 14px;
+      padding: 18px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    h1 {
+      margin: 0 0 4px;
+      font-size: clamp(24px, 3vw, 34px);
+      line-height: 1.12;
+      letter-spacing: 0;
+    }
+
+    .subline {
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .action-buttons {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .field,
+    .month-field {
+      display: grid;
+      gap: 6px;
+    }
+
+    label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    input,
+    textarea,
+    select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #fff;
+      color: var(--ink);
+      padding: 10px 11px;
+      outline: none;
+    }
+
+    input:focus,
+    textarea:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    input[type="month"] {
+      min-width: 170px;
+    }
+
+    .button {
+      min-height: 42px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border-radius: 7px;
+      padding: 0 13px;
+      background: #fff;
+      border: 1px solid var(--line);
+      color: var(--ink);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .icon-button {
+      width: 42px;
+      padding: 0;
+      font-size: 24px;
+      line-height: 1;
+    }
+
+    .button.primary {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #fff;
+    }
+
+    .button:active {
+      transform: translateY(1px);
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .metric {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+      min-height: 98px;
+      display: grid;
+      align-content: space-between;
+      gap: 7px;
+    }
+
+    .metric span {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .metric strong {
+      font-size: clamp(21px, 2.6vw, 29px);
+      line-height: 1;
+      word-break: break-word;
+    }
+
+    .metric small {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .metric.total {
+      border-color: #b7c9ff;
+      background: var(--blue-soft);
+    }
+
+    .metric.remaining {
+      border-color: #ffd0b5;
+      background: var(--red-soft);
+    }
+
+    .metric.paid {
+      border-color: #b7e3d2;
+      background: var(--green-soft);
+    }
+
+    .metric.due {
+      border-color: #f8df8b;
+      background: var(--gold-soft);
+    }
+
+    .entry-panel,
+    .ledger {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .entry-panel {
+      padding: 0;
+      margin-bottom: 12px;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .panel-head h2,
+    .ledger-head h2 {
+      margin: 0;
+      font-size: 17px;
+      letter-spacing: 0;
+    }
+
+    .panel-head span {
+      color: var(--muted);
+      font-size: 13px;
+      text-align: right;
+    }
+
+    .entry-grid {
+      display: grid;
+      grid-template-columns: minmax(180px, 1.1fr) minmax(128px, 0.8fr) minmax(128px, 0.65fr) minmax(180px, 1.1fr) auto;
+      gap: 12px;
+      align-items: end;
+      padding: 16px;
+    }
+
+    .ledger-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .search {
+      width: min(280px, 100%);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 820px;
+      table-layout: fixed;
+    }
+
+    th,
+    td {
+      padding: 11px 12px;
+      text-align: left;
+      border-bottom: 1px solid #e7ebf1;
+      vertical-align: middle;
+      font-size: 14px;
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing: 0;
+      background: #fafbfd;
+      font-weight: 800;
+    }
+
+    th:nth-child(1) {
+      width: 64px;
+      text-align: center;
+    }
+
+    th:nth-child(2) {
+      width: 22%;
+    }
+
+    th:nth-child(3) {
+      width: 17%;
+    }
+
+    th:nth-child(4) {
+      width: 120px;
+    }
+
+    th:nth-child(6) {
+      width: 88px;
+    }
+
+    th:nth-child(7) {
+      width: 142px;
+    }
+
+    th:nth-child(8) {
+      width: 52px;
+    }
+
+    td.amount,
+    th.amount {
+      text-align: right;
+    }
+
+    .editable {
+      width: 100%;
+      min-width: 80px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 7px 8px;
+      background: transparent;
+    }
+
+    .editable:focus {
+      background: #fff;
+      border-color: var(--blue);
+    }
+
+    .amount-input {
+      text-align: right;
+    }
+
+    .paid-toggle {
+      width: 22px;
+      height: 22px;
+      accent-color: var(--green);
+      display: block;
+      margin: 0 auto;
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 74px;
+      height: 28px;
+      border-radius: 999px;
+      padding: 0 10px;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .status.done {
+      color: var(--green);
+      background: var(--green-soft);
+    }
+
+    .status.waiting {
+      color: var(--red);
+      background: var(--red-soft);
+    }
+
+    .delete {
+      width: 34px;
+      height: 34px;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 22px;
+      line-height: 1;
+    }
+
+    .delete:hover {
+      background: var(--red-soft);
+      color: var(--red);
+    }
+
+    .empty {
+      padding: 36px 16px;
+      color: var(--muted);
+      text-align: center;
+      border-top: 1px solid #e7ebf1;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 10;
+      max-width: min(360px, calc(100% - 40px));
+      padding: 12px 15px;
+      border-radius: 7px;
+      background: #183153;
+      color: #fff;
+      box-shadow: var(--shadow);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    @media (max-width: 900px) {
+      .topbar {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .controls {
+        justify-content: flex-start;
+      }
+
+      .summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .entry-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .entry-grid .field.notes {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (max-width: 620px) {
+      .app {
+        width: min(100% - 20px, 1180px);
+        padding-top: 16px;
+      }
+
+      .summary {
+        grid-template-columns: 1fr;
+      }
+
+      .entry-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .entry-grid .button {
+        width: 100%;
+      }
+
+      .ledger-head {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .tools,
+      .search {
+        width: 100%;
+      }
+
+      .controls,
+      .action-buttons {
+        width: 100%;
+      }
+
+      .action-buttons .button {
+        flex: 1;
+      }
+
+      table,
+      thead,
+      tbody,
+      tr,
+      th,
+      td {
+        display: block;
+        min-width: 0;
+      }
+
+      thead {
+        display: none;
+      }
+
+      tbody tr {
+        padding: 12px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      td {
+        border: 0;
+        padding: 7px 0;
+      }
+
+      td::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 5px;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 800;
+      }
+
+      td.amount {
+        text-align: left;
+      }
+
+      .amount-input {
+        text-align: left;
+      }
+    }
+
+    @page {
+      size: A4 landscape;
+      margin: 12mm;
+    }
+
+    @media print {
+      body {
+        background: #fff;
+      }
+
+      .app {
+        width: 100%;
+        padding: 0;
+      }
+
+      .topbar,
+      .metric,
+      .ledger {
+        box-shadow: none;
+      }
+
+      .topbar {
+        padding: 0 0 12px;
+        border: 0;
+      }
+
+      .controls,
+      .entry-panel,
+      .tools,
+      .delete,
+      th:last-child,
+      td:last-child,
+      .toast {
+        display: none !important;
+      }
+
+      .summary {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+      }
+
+      .metric {
+        min-height: 82px;
+        padding: 10px;
+      }
+
+      .metric strong {
+        font-size: 22px;
+      }
+
+      .ledger {
+        break-inside: avoid;
+      }
+
+      table {
+        min-width: 0;
+        table-layout: fixed;
+      }
+
+      .editable {
+        border: 0;
+        padding: 0;
+        color: #000;
+        background: transparent;
+        box-shadow: none;
+      }
+
+      input[type="date"]::-webkit-calendar-picker-indicator {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="topbar">
+      <div>
+        <h1>Statement 付款计算器</h1>
+        <p class="subline" id="monthCaption">每月 1 号收 statement，下个月 20 号付款。</p>
+      </div>
+      <div class="controls">
+        <div class="month-field">
+          <label for="monthPicker">月份</label>
+          <input id="monthPicker" type="month">
+        </div>
+        <button class="button icon-button" id="prevMonth" type="button" title="上个月">‹</button>
+        <button class="button icon-button" id="nextMonth" type="button" title="下个月">›</button>
+        <div class="action-buttons">
+          <button class="button" id="printButton" type="button">输出 PDF</button>
+          <button class="button primary hidden" id="transferButton" type="button">转到网页版</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="summary" aria-live="polite">
+      <div class="metric total">
+        <span>本月总额</span>
+        <strong id="totalAmount">$0.00</strong>
+        <small id="itemCount">0 个 statement</small>
+      </div>
+      <div class="metric paid">
+        <span>已付</span>
+        <strong id="paidAmount">$0.00</strong>
+        <small id="paidCount">0 个完成</small>
+      </div>
+      <div class="metric remaining">
+        <span>还要付</span>
+        <strong id="remainingAmount">$0.00</strong>
+        <small id="remainingCount">0 个未付</small>
+      </div>
+      <div class="metric due">
+        <span>付款日</span>
+        <strong id="dueDate">--</strong>
+        <small id="dueStatus">--</small>
+      </div>
+    </section>
+
+    <section class="entry-panel">
+      <div class="panel-head">
+        <h2>添加 statement</h2>
+        <span>会自动存在这个月份里</span>
+      </div>
+      <form class="entry-grid" id="entryForm" autocomplete="off">
+        <div class="field">
+          <label for="supplierInput">供货商</label>
+          <input id="supplierInput" name="supplier" required placeholder="例如 Coca-Cola">
+        </div>
+        <div class="field">
+          <label for="referenceInput">Statement / 账号</label>
+          <input id="referenceInput" name="reference" placeholder="可选">
+        </div>
+        <div class="field">
+          <label for="amountInput">金额</label>
+          <input id="amountInput" name="amount" inputmode="decimal" required placeholder="0.00">
+        </div>
+        <div class="field notes">
+          <label for="notesInput">备注</label>
+          <input id="notesInput" name="notes" placeholder="可选">
+        </div>
+        <button class="button primary" type="submit">＋ 添加</button>
+      </form>
+    </section>
+
+    <section class="ledger">
+      <div class="ledger-head">
+        <h2 id="ledgerTitle">本月账单</h2>
+        <div class="tools">
+          <input class="search" id="searchInput" placeholder="搜索供货商或备注">
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table aria-label="statement 列表">
+          <thead>
+            <tr>
+              <th>已付</th>
+              <th>供货商</th>
+              <th>Statement / 账号</th>
+              <th class="amount">金额</th>
+              <th>备注</th>
+              <th>状态</th>
+              <th>付款日期</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="ledgerBody"></tbody>
+        </table>
+      </div>
+      <div class="empty hidden" id="emptyState">这个月份还没有记录。</div>
+    </section>
+  </main>
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const STORAGE_KEY = "shop-statement-calculator-v1";
+    const BACKUP_KEY = "shop-statement-calculator-v1-backup";
+    const WEB_APP_URL = "https://cj2526-wnz.github.io/statement-calculator/";
+    const currency = new Intl.NumberFormat("en-NZ", { style: "currency", currency: "NZD" });
+    const dateFormatter = new Intl.DateTimeFormat("zh-Hans-NZ", { year: "numeric", month: "long", day: "numeric" });
+
+    const elements = {
+      monthPicker: document.getElementById("monthPicker"),
+      monthCaption: document.getElementById("monthCaption"),
+      prevMonth: document.getElementById("prevMonth"),
+      nextMonth: document.getElementById("nextMonth"),
+      printButton: document.getElementById("printButton"),
+      transferButton: document.getElementById("transferButton"),
+      totalAmount: document.getElementById("totalAmount"),
+      paidAmount: document.getElementById("paidAmount"),
+      remainingAmount: document.getElementById("remainingAmount"),
+      itemCount: document.getElementById("itemCount"),
+      paidCount: document.getElementById("paidCount"),
+      remainingCount: document.getElementById("remainingCount"),
+      dueDate: document.getElementById("dueDate"),
+      dueStatus: document.getElementById("dueStatus"),
+      entryForm: document.getElementById("entryForm"),
+      supplierInput: document.getElementById("supplierInput"),
+      referenceInput: document.getElementById("referenceInput"),
+      amountInput: document.getElementById("amountInput"),
+      notesInput: document.getElementById("notesInput"),
+      ledgerTitle: document.getElementById("ledgerTitle"),
+      ledgerBody: document.getElementById("ledgerBody"),
+      emptyState: document.getElementById("emptyState"),
+      searchInput: document.getElementById("searchInput"),
+      toast: document.getElementById("toast")
+    };
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (!stored) return { months: {} };
+        localStorage.setItem(BACKUP_KEY, stored);
+        return JSON.parse(stored);
+      } catch {
+        return { months: {} };
+      }
+    }
+
+    function saveState() {
+      const previous = localStorage.getItem(STORAGE_KEY);
+      if (previous) localStorage.setItem(BACKUP_KEY, previous);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function showToast(message) {
+      elements.toast.textContent = message;
+      elements.toast.classList.remove("hidden");
+      window.clearTimeout(showToast.timer);
+      showToast.timer = window.setTimeout(() => elements.toast.classList.add("hidden"), 3500);
+    }
+
+    function encodeTransfer(data) {
+      return JSON.stringify(data);
+    }
+
+    function decodeTransfer(value) {
+      return JSON.parse(value);
+    }
+
+    function mergeTransferredState(incoming) {
+      if (!incoming || typeof incoming.months !== "object") return false;
+      Object.entries(incoming.months).forEach(([month, entries]) => {
+        if (!Array.isArray(entries)) return;
+        state.months[month] ||= [];
+        const existingIds = new Set(state.months[month].map((item) => item.id));
+        entries.forEach((item) => {
+          if (item && !existingIds.has(item.id)) state.months[month].push(item);
+        });
+      });
+      saveState();
+      return true;
+    }
+
+    function receiveTransferredState() {
+      const payload = new URLSearchParams(location.hash.slice(1)).get("transfer");
+      if (!payload) return;
+      try {
+        if (mergeTransferredState(decodeTransfer(payload))) {
+          history.replaceState(null, "", location.pathname + location.search);
+          showToast("旧版记录已安全转到网页版");
+        }
+      } catch (error) {
+        console.error("Statement record transfer failed", error);
+        showToast("旧记录迁移失败，请保留原来的本地页面");
+      }
+    }
+
+    function currentMonthKey() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    }
+
+    function monthName(monthKey) {
+      const [year, month] = monthKey.split("-").map(Number);
+      return `${year}年${month}月`;
+    }
+
+    function getMonthItems(monthKey = elements.monthPicker.value) {
+      state.months[monthKey] ||= [];
+      return state.months[monthKey];
+    }
+
+    function parseAmount(value) {
+      const cleaned = String(value).replace(/[$,\s]/g, "");
+      const number = Number(cleaned);
+      return Number.isFinite(number) ? Math.max(0, number) : 0;
+    }
+
+    function dueDateFor(monthKey) {
+      const [year, month] = monthKey.split("-").map(Number);
+      return new Date(year, month, 20);
+    }
+
+    function dateKey(date = new Date()) {
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    }
+
+    function setMonth(monthKey) {
+      elements.monthPicker.value = monthKey;
+      render();
+    }
+
+    function shiftMonth(delta) {
+      const [year, month] = elements.monthPicker.value.split("-").map(Number);
+      const date = new Date(year, month - 1 + delta, 1);
+      setMonth(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`);
+    }
+
+    function addItem(data) {
+      getMonthItems().push({
+        id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
+        supplier: data.supplier.trim(),
+        reference: data.reference.trim(),
+        amount: parseAmount(data.amount),
+        notes: data.notes.trim(),
+        paid: false,
+        paidDate: ""
+      });
+      saveState();
+      render();
+    }
+
+    function updateItem(id, patch) {
+      const item = getMonthItems().find((entry) => entry.id === id);
+      if (!item) return;
+      Object.assign(item, patch);
+      saveState();
+      render();
+    }
+
+    function deleteItem(id) {
+      const monthKey = elements.monthPicker.value;
+      state.months[monthKey] = getMonthItems().filter((entry) => entry.id !== id);
+      saveState();
+      render();
+    }
+
+    function filteredItems() {
+      const query = elements.searchInput.value.trim().toLowerCase();
+      const items = getMonthItems();
+      if (!query) return items;
+      return items.filter((item) => {
+        return [item.supplier, item.reference, item.notes].some((value) => String(value).toLowerCase().includes(query));
+      });
+    }
+
+    function renderSummary(items) {
+      const total = items.reduce((sum, item) => sum + item.amount, 0);
+      const paid = items.filter((item) => item.paid);
+      const paidTotal = paid.reduce((sum, item) => sum + item.amount, 0);
+      const remainingTotal = total - paidTotal;
+      const remainingCount = items.length - paid.length;
+      const due = dueDateFor(elements.monthPicker.value);
+      const today = new Date();
+      const dueText = dateFormatter.format(due);
+      const days = Math.ceil((due.setHours(0, 0, 0, 0) - today.setHours(0, 0, 0, 0)) / 86400000);
+
+      elements.totalAmount.textContent = currency.format(total);
+      elements.paidAmount.textContent = currency.format(paidTotal);
+      elements.remainingAmount.textContent = currency.format(remainingTotal);
+      elements.itemCount.textContent = `${items.length} 个 statement`;
+      elements.paidCount.textContent = `${paid.length} 个完成`;
+      elements.remainingCount.textContent = `${remainingCount} 个未付`;
+      elements.dueDate.textContent = dueText;
+
+      if (remainingCount === 0 && items.length > 0) {
+        elements.dueStatus.textContent = "本月已全部完成";
+      } else if (days > 0) {
+        elements.dueStatus.textContent = `还有 ${days} 天`;
+      } else if (days === 0) {
+        elements.dueStatus.textContent = "今天到期";
+      } else {
+        elements.dueStatus.textContent = `已过期 ${Math.abs(days)} 天`;
+      }
+    }
+
+    function renderTable(items) {
+      const visibleItems = filteredItems();
+      elements.ledgerBody.innerHTML = "";
+      elements.emptyState.classList.toggle("hidden", visibleItems.length !== 0);
+
+      visibleItems.forEach((item) => {
+        const row = document.createElement("tr");
+        row.innerHTML = `
+          <td data-label="已付"><input class="paid-toggle" type="checkbox" ${item.paid ? "checked" : ""} aria-label="已付"></td>
+          <td data-label="供货商"><input class="editable" value="${escapeHtml(item.supplier)}" aria-label="供货商"></td>
+          <td data-label="Statement / 账号"><input class="editable" value="${escapeHtml(item.reference)}" aria-label="Statement / 账号"></td>
+          <td class="amount" data-label="金额"><input class="editable amount-input" inputmode="decimal" value="${item.amount.toFixed(2)}" aria-label="金额"></td>
+          <td data-label="备注"><input class="editable" value="${escapeHtml(item.notes)}" aria-label="备注"></td>
+          <td data-label="状态"><span class="status ${item.paid ? "done" : "waiting"}">${item.paid ? "已付" : "未付"}</span></td>
+          <td data-label="付款日期"><input class="editable" type="date" value="${escapeHtml(item.paidDate || "")}" aria-label="付款日期"></td>
+          <td data-label=""><button class="delete" type="button" aria-label="删除">×</button></td>
+        `;
+
+        const [paidBox, supplierInput, referenceInput, amountInput, notesInput, paidDateInput, deleteButton] = row.querySelectorAll("input, button");
+        paidBox.addEventListener("change", () => updateItem(item.id, {
+          paid: paidBox.checked,
+          paidDate: paidBox.checked && !item.paidDate ? dateKey() : item.paidDate
+        }));
+        supplierInput.addEventListener("change", () => updateItem(item.id, { supplier: supplierInput.value.trim() }));
+        referenceInput.addEventListener("change", () => updateItem(item.id, { reference: referenceInput.value.trim() }));
+        amountInput.addEventListener("change", () => updateItem(item.id, { amount: parseAmount(amountInput.value) }));
+        notesInput.addEventListener("change", () => updateItem(item.id, { notes: notesInput.value.trim() }));
+        paidDateInput.addEventListener("change", () => updateItem(item.id, { paidDate: paidDateInput.value, paid: Boolean(paidDateInput.value) || item.paid }));
+        deleteButton.addEventListener("click", () => deleteItem(item.id));
+        elements.ledgerBody.appendChild(row);
+      });
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function render() {
+      const monthKey = elements.monthPicker.value;
+      const items = getMonthItems(monthKey);
+      elements.monthCaption.textContent = `${monthName(monthKey)} statement，付款日是下个月 20 号。`;
+      elements.ledgerTitle.textContent = `${monthName(monthKey)}账单`;
+      renderSummary(items);
+      renderTable(items);
+    }
+
+    elements.entryForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const data = new FormData(elements.entryForm);
+      addItem(Object.fromEntries(data.entries()));
+      elements.entryForm.reset();
+      elements.supplierInput.focus();
+    });
+
+    elements.monthPicker.addEventListener("change", render);
+    elements.prevMonth.addEventListener("click", () => shiftMonth(-1));
+    elements.nextMonth.addEventListener("click", () => shiftMonth(1));
+    elements.searchInput.addEventListener("input", render);
+    elements.printButton.addEventListener("click", () => {
+      const originalTitle = document.title;
+      document.title = `${monthName(elements.monthPicker.value)} Statement`;
+      window.print();
+      document.title = originalTitle;
+    });
+    elements.transferButton.addEventListener("click", () => {
+      if (!WEB_APP_URL) return;
+      const destination = new URL(WEB_APP_URL);
+      destination.hash = `transfer=${encodeURIComponent(encodeTransfer(state))}`;
+      window.open(destination.toString(), "_blank", "noopener");
+    });
+
+    if (WEB_APP_URL && location.protocol === "file:") {
+      elements.transferButton.classList.remove("hidden");
+    }
+
+    receiveTransferredState();
+    setMonth(currentMonthKey());
+  </script>
+</body>
+</html>
